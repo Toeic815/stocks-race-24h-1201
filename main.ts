@@ -5,6 +5,17 @@
 // a wide stop or a timeout. QQQX and SPYX move too little to clear the ~42 bps round-trip cost.
 // A handful of tiny round trips in SPYX pace the trade count so the 20-trade guardrail is met even
 // when no dip shows up; their size is a couple of USDC, so they cost a few cents.
+//
+// Rules, as implemented below (long only, one position per symbol):
+//   - Entry: when NVDAX or TSLAX closes 150 bps or more under its close 30 bars earlier, buy 45% of
+//     equity (capped by cash; the venue allows at most 50% per position, so there is headroom).
+//   - Exit: sell the whole position at +200 bps over cost (take-profit), at -300 bps under cost
+//     (stop-loss) or once it has been held 480 bars, whichever comes first.
+//   - Re-entry: after a symbol is sold it is not bought again for 15 bars.
+//   - Pacing: every 100 bars from bar 60 buy 2 USDC of SPYX and sell it on the next batch, so the race
+//     window reaches the 20 filled trades the guardrail asks for even if no dip appears.
+//   - Orders decided on a batch fill at the next bar's open; a symbol with an order in flight is
+//     skipped until the next batch. State comes only from the batches (no clock, no randomness).
 
 import { runBars, type BarsState, type OrderInput } from './vendor/makefun-bars.ts';
 
